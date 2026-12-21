@@ -2,7 +2,7 @@
 // Data file into it through the Vease controller.
 
 // Third party imports
-import { $fetch } from "ofetch";
+import { $fetch, FetchError } from "ofetch";
 import cloud_api_schemas from "@geode/cloud-api/cloud_api_typed_schemas.js";
 import vease_schemas from "vease/vease_typed_schemas.js";
 import { fetchRaw } from "@ogw_shared/utils/fetch_raw";
@@ -15,15 +15,21 @@ import { BRANCH, CLOUD_API_URL, DATA_URL, FRONT_URL, PROJECT } from "@demo_share
 
 const run_schema = cloud_api_schemas.cloud_api.cloud.run;
 const load_schema = vease_schemas.api.controller.data.load;
+const auth_login_schema = vease_schemas.api.controller.auth.login;
+const SERVICE_UNAVAILABLE = 503;
 const MINUTE_MS = 60_000;
 const READY_POLL_MS = 1000;
 
-async function login(password: string): Promise<string> {
-  const { idToken } = await $fetch<{ idToken: string }>("/api/login", {
+interface LoginTokens {
+  idToken: string;
+  customToken: string;
+}
+
+function login(password: string): Promise<LoginTokens> {
+  return $fetch<LoginTokens>("/api/login", {
     method: "POST",
     body: { password },
   });
-  return idToken;
 }
 
 function downloadData(): Promise<Blob> {
@@ -65,6 +71,37 @@ async function waitForAppReady(url: string): Promise<void> {
   throw new Error("Vease did not connect within 2 min");
 }
 
+// One sign-in try: the email, or undefined while the tab has not subscribed to its command stream
+async function trySignInTab(url: string, customToken: string): Promise<string | undefined> {
+  try {
+    const { response } = (await fetchSchema({
+      schema: auth_login_schema,
+      params: { custom_token: customToken },
+      baseURL: url,
+    })) as ResponseOf<typeof auth_login_schema>;
+    return response.email;
+  } catch (error) {
+    if (error instanceof FetchError && error.statusCode === SERVICE_UNAVAILABLE) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+// Signs the Vease tab in as the demo account and returns its email. The controller refuses when
+// Another user is signed in to the tab.
+async function signInTab(url: string, customToken: string): Promise<string> {
+  const deadline = Date.now() + 2 * MINUTE_MS;
+  while (Date.now() < deadline) {
+    const email = await trySignInTab(url, customToken);
+    if (email !== undefined) {
+      return email;
+    }
+    await new Promise((resolve) => setTimeout(resolve, READY_POLL_MS));
+  }
+  throw new Error("Vease did not subscribe to its controller within 2 min");
+}
+
 // Multipart upload: fetchSchema would reject the FormData (Ajv sees its enumerable prototype
 // Methods as additional properties), so only the route and method come from the schema.
 async function loadData(url: string, file: Blob, filename: string): Promise<string> {
@@ -79,4 +116,4 @@ async function loadData(url: string, file: Blob, filename: string): Promise<stri
   return `${response.name} (${response.geode_object_type})`;
 }
 
-export { appUrl, downloadData, frontUrl, loadData, login, runInstance, waitForAppReady };
+export { appUrl, downloadData, frontUrl, loadData, login, runInstance, signInTab, waitForAppReady };

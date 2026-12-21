@@ -5,10 +5,14 @@ browser equivalent of Vease's `npm run cloud:load`:
 
 1. A password overlay restricts the demo to people who know the password. Meanwhile the page
    downloads [`data.json`](https://github.com/Geode-solutions/OpenGeode-GeosciencesIO/blob/master/tests/data/data.json).
-2. The `/api/login` Nitro route checks the password and logs in to the Geode Cloud API with a
-   server-side account. Only the ID token is sent to the browser.
-3. The browser starts a Vease instance, opens it in a new tab, waits for that tab to connect and
-   loads `data.json` into it through `/api/controller/data/load`.
+2. The `/api/login` Nitro route checks the password, logs in to the Geode Cloud API with a
+   server-side account and trades its ID token for a Firebase custom token
+   (`/cloud_api/auth/custom-token`). Only the two tokens are sent to the browser, never the
+   account password.
+3. The browser starts a Vease instance, opens it in a new tab and waits for that tab to connect.
+4. It signs the tab in as the demo account through `/api/controller/auth/login`, with the custom
+   token: Vease shows the app with no login form.
+5. It loads `data.json` into the tab through `/api/controller/data/load`.
 
 Closing the Vease tab lets the instance shut down.
 

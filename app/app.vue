@@ -12,6 +12,7 @@ import {
   loadData,
   login,
   runInstance,
+  signInTab,
   waitForAppReady,
 } from "@demo/utils/workflow";
 
@@ -19,6 +20,7 @@ const STEPS = [
   "Log in",
   "Start a Vease instance (a few minutes)",
   "Wait for Vease to connect",
+  "Sign Vease in as the demo account",
   `Load ${DATA_FILENAME}`,
 ];
 
@@ -88,7 +90,10 @@ data.catch((caught: unknown) => {
   error.value = `Download ${DATA_FILENAME}: ${errorMessage(caught)}`;
 });
 
-async function runWorkflow(idToken: string, tab: Window | null): Promise<void> {
+async function runWorkflow(
+  { idToken, customToken }: { idToken: string; customToken: string },
+  tab: Window | null,
+): Promise<void> {
   current.value = 1;
   const host = await runInstance(idToken);
   veaseUrl.value = frontUrl(host);
@@ -98,6 +103,8 @@ async function runWorkflow(idToken: string, tab: Window | null): Promise<void> {
   current.value = 2;
   await waitForAppReady(appUrl(host));
   current.value = 3;
+  await signInTab(appUrl(host), customToken);
+  current.value = 4;
   loaded.value = await loadData(appUrl(host), await data, DATA_FILENAME);
   current.value = STEPS.length;
 }
@@ -107,9 +114,9 @@ async function submit(): Promise<void> {
   passwordError.value = "";
   const tab = openProgressTab();
   try {
-    const idToken = await login(password.value);
+    const tokens = await login(password.value);
     authenticated.value = true;
-    await runWorkflow(idToken, tab);
+    await runWorkflow(tokens, tab);
   } catch (caught) {
     if (authenticated.value) {
       error.value = `${STEPS[current.value]}: ${errorMessage(caught)}`;
