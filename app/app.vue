@@ -95,8 +95,9 @@ async function runWorkflow(
   tab: Window | null,
 ): Promise<void> {
   current.value = 1;
-  const host = await runInstance(idToken);
-  veaseUrl.value = frontUrl(host);
+  const instance = await runInstance(idToken);
+  const host = instance.url;
+  veaseUrl.value = frontUrl(instance);
   if (tab && !tab.closed) {
     tab.location.href = veaseUrl.value;
   }
