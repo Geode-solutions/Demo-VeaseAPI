@@ -36,20 +36,28 @@ function downloadData(): Promise<Blob> {
   return $fetch(DATA_URL, { responseType: "blob" });
 }
 
-// Blocks until Cloud Run reports the instance ready and returns its bare host.
-async function runInstance(idToken: string): Promise<string> {
-  const { url } = (await fetchSchema({
+type RunningInstance = ResponseOf<typeof run_schema>;
+
+// Blocks until Cloud Run reports the instance ready and returns its bare host (url) and the token
+// Its Back and Viewer require.
+async function runInstance(idToken: string): Promise<RunningInstance> {
+  const instance = (await fetchSchema({
     schema: run_schema,
     params: { project: PROJECT, branch: BRANCH },
     baseURL: CLOUD_API_URL,
     headers: { Authorization: `Bearer ${idToken}` },
     timeout: 5 * MINUTE_MS,
-  })) as ResponseOf<typeof run_schema>;
-  return url;
+  })) as RunningInstance;
+  return instance;
 }
 
-function frontUrl(host: string): string {
-  return `${FRONT_URL}/?cloud_url=${host}`;
+// The token goes in the fragment, which browsers never send to servers: Vease takes it out of the
+// Address bar on load
+function frontUrl({ url, token }: RunningInstance): string {
+  const link = new URL(FRONT_URL);
+  link.searchParams.set("cloud_url", url);
+  link.hash = new URLSearchParams({ cloud_token: token }).toString();
+  return link.href;
 }
 
 function appUrl(host: string): string {
