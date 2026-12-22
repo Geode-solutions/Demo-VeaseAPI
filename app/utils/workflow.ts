@@ -121,7 +121,11 @@ async function loadData(url: string, file: Blob, filename: string): Promise<stri
     params: form,
     baseURL: url,
   })) as ResponseOf<typeof load_schema>;
-  return `${response.name} (${response.geode_object_type})`;
+  const items = response.data ?? [];
+  if (items.length === 0) {
+    throw new Error(`Vease loaded nothing from ${filename}`);
+  }
+  return items.map(({ name, geode_object_type }) => `${name} (${geode_object_type})`).join(", ");
 }
 
 export { appUrl, downloadData, frontUrl, loadData, login, runInstance, signInTab, waitForAppReady };
