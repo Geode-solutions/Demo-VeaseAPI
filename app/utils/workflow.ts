@@ -84,7 +84,7 @@ async function trySignInTab(url: string, customToken: string): Promise<string | 
   try {
     const { response } = (await fetchSchema({
       schema: auth_login_schema,
-      params: { custom_token: customToken },
+      params: { customToken },
       baseURL: url,
     })) as ResponseOf<typeof auth_login_schema>;
     return response.email;
@@ -125,7 +125,7 @@ async function loadData(url: string, file: Blob, filename: string): Promise<stri
   if (items.length === 0) {
     throw new Error(`Vease loaded nothing from ${filename}`);
   }
-  return items.map(({ name, geode_object_type }) => `${name} (${geode_object_type})`).join(", ");
+  return items.map(({ name, geodeObjectType }) => `${name} (${geodeObjectType})`).join(", ");
 }
 
 export { appUrl, downloadData, frontUrl, loadData, login, runInstance, signInTab, waitForAppReady };
