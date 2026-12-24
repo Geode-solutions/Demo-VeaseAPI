@@ -1,4 +1,5 @@
 {
+  "//": "h3 1.x: keeps npm from picking h3 2, which Nitro 2 does not support. Remove it once Nuxt runs on Nitro 3 (Nuxt 5).",
   "name": "demo-vease-api",
   "version": "0.0.0",
   "private": true,
@@ -20,7 +21,7 @@
     "@geode/cloud-api": "0.0.0",
     "@geode/opengeodeweb-front": "0.0.0",
     "consola": "3.4.2",
-    "nuxt": "4.5.1",
+    "h3": "1.x",
     "ofetch": "1.5.1",
     "vease": "0.0.0",
     "vuetify": "4.2.0",
