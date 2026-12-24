@@ -22,7 +22,6 @@
     "@geode/opengeodeweb-front": "0.0.0",
     "consola": "3.4.2",
     "h3": "1.x",
-    "nuxt": "4.7.1",
     "ofetch": "1.5.1",
     "vease": "0.0.0",
     "vuetify": "4.2.0",
