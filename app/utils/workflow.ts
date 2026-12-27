@@ -16,6 +16,7 @@ import { BRANCH, CLOUD_API_URL, DATA_URL, FRONT_URL, PROJECT } from "@demo_share
 const run_schema = cloud_api_schemas.cloud_api.cloud.run;
 const load_schema = vease_schemas.api.controller.data.load;
 const auth_login_schema = vease_schemas.api.controller.auth.login;
+const UNAUTHORIZED = 401;
 const SERVICE_UNAVAILABLE = 503;
 const MINUTE_MS = 60_000;
 const READY_POLL_MS = 1000;
@@ -39,7 +40,7 @@ function downloadData(): Promise<Blob> {
 type RunningInstance = ResponseOf<typeof run_schema>;
 
 // Blocks until Cloud Run reports the instance ready and returns its bare host (url) and the token
-// Its Back and Viewer require.
+// Its server, Back and Viewer require.
 async function runInstance(idToken: string): Promise<RunningInstance> {
   const instance = (await fetchSchema({
     schema: run_schema,
@@ -64,14 +65,30 @@ function appUrl(host: string): string {
   return `https://${host}/server`;
 }
 
+function tokenHeaders({ token }: RunningInstance): Record<string, string> {
+  return { Authorization: `Bearer ${token}` };
+}
+
+// One readiness check: false while the instance does not answer. A refused token never becomes
+// Valid, so it throws.
+async function checkAppReady(instance: RunningInstance): Promise<boolean> {
+  try {
+    const { isReady } = ((await getIsAppReady(appUrl(instance.url), tokenHeaders(instance))) ??
+      {}) as { isReady?: boolean };
+    return isReady === true;
+  } catch (error) {
+    if (error instanceof FetchError && error.statusCode === UNAUTHORIZED) {
+      throw error;
+    }
+    return false;
+  }
+}
+
 // The Vease tab marks the app ready once its back and viewer are connected.
-async function waitForAppReady(url: string): Promise<void> {
+async function waitForAppReady(instance: RunningInstance): Promise<void> {
   const deadline = Date.now() + 2 * MINUTE_MS;
   while (Date.now() < deadline) {
-    const { isReady } = ((await getIsAppReady(url).catch(() => undefined)) ?? {}) as {
-      isReady?: boolean;
-    };
-    if (isReady === true) {
+    if (await checkAppReady(instance)) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, READY_POLL_MS));
@@ -80,12 +97,16 @@ async function waitForAppReady(url: string): Promise<void> {
 }
 
 // One sign-in try: the email, or undefined while the tab has not subscribed to its command stream
-async function trySignInTab(url: string, customToken: string): Promise<string | undefined> {
+async function trySignInTab(
+  instance: RunningInstance,
+  customToken: string,
+): Promise<string | undefined> {
   try {
     const { response } = (await fetchSchema({
       schema: auth_login_schema,
       params: { customToken },
-      baseURL: url,
+      baseURL: appUrl(instance.url),
+      headers: tokenHeaders(instance),
     })) as ResponseOf<typeof auth_login_schema>;
     return response.email;
   } catch (error) {
@@ -98,10 +119,10 @@ async function trySignInTab(url: string, customToken: string): Promise<string | 
 
 // Signs the Vease tab in as the demo account and returns its email. The controller refuses when
 // Another user is signed in to the tab.
-async function signInTab(url: string, customToken: string): Promise<string> {
+async function signInTab(instance: RunningInstance, customToken: string): Promise<string> {
   const deadline = Date.now() + 2 * MINUTE_MS;
   while (Date.now() < deadline) {
-    const email = await trySignInTab(url, customToken);
+    const email = await trySignInTab(instance, customToken);
     if (email !== undefined) {
       return email;
     }
@@ -112,14 +133,15 @@ async function signInTab(url: string, customToken: string): Promise<string> {
 
 // Multipart upload: fetchSchema would reject the FormData (Ajv sees its enumerable prototype
 // Methods as additional properties), so only the route and method come from the schema.
-async function loadData(url: string, file: Blob, filename: string): Promise<string> {
+async function loadData(instance: RunningInstance, file: Blob, filename: string): Promise<string> {
   const form = new FormData();
   form.append("file", file, filename);
   const { response } = (await fetchRaw({
     route: load_schema.$id,
     method: load_schema.methods[0],
     params: form,
-    baseURL: url,
+    baseURL: appUrl(instance.url),
+    headers: tokenHeaders(instance),
   })) as ResponseOf<typeof load_schema>;
   const items = response.data ?? [];
   if (items.length === 0) {
@@ -128,4 +150,4 @@ async function loadData(url: string, file: Blob, filename: string): Promise<stri
   return items.map(({ name, geodeObjectType }) => `${name} (${geodeObjectType})`).join(", ");
 }
 
-export { appUrl, downloadData, frontUrl, loadData, login, runInstance, signInTab, waitForAppReady };
+export { downloadData, frontUrl, loadData, login, runInstance, signInTab, waitForAppReady };
