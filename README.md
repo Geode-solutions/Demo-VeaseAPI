@@ -10,8 +10,10 @@ browser equivalent of Vease's `npm run cloud:load`:
    (`/cloud_api/auth/custom-token`). Only the two tokens are sent to the browser, never the
    account password.
 3. The browser starts a Vease instance, opens it in a new tab and waits for that tab to connect.
+   Starting the instance returns its host and its token. From here on, each call to the instance
+   carries that token, in an `Authorization: Bearer <token>` header.
 4. It signs the tab in as the demo account through `/api/controller/auth/login`, with the custom
-   token: Vease shows the app with no login form.
+   token in the body: Vease shows the app with no login form.
 5. It loads `data.json` into the tab through `/api/controller/data/load`.
 
 Closing the Vease tab lets the instance shut down.

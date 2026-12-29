@@ -6,7 +6,6 @@ import GlassCard from "@ogw_front/components/GlassCard.vue";
 
 import { DATA_FILENAME } from "@demo_shared/constants";
 import {
-  appUrl,
   downloadData,
   frontUrl,
   loadData,
@@ -96,17 +95,16 @@ async function runWorkflow(
 ): Promise<void> {
   current.value = 1;
   const instance = await runInstance(idToken);
-  const host = instance.url;
   veaseUrl.value = frontUrl(instance);
   if (tab && !tab.closed) {
     tab.location.href = veaseUrl.value;
   }
   current.value = 2;
-  await waitForAppReady(appUrl(host));
+  await waitForAppReady(instance);
   current.value = 3;
-  await signInTab(appUrl(host), customToken);
+  await signInTab(instance, customToken);
   current.value = 4;
-  loaded.value = await loadData(appUrl(host), await data, DATA_FILENAME);
+  loaded.value = await loadData(instance, await data, DATA_FILENAME);
   current.value = STEPS.length;
 }
 
